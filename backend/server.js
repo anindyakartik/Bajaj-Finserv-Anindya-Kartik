@@ -1,18 +1,18 @@
 const express = require('express');
-const cors    = require('cors');
-const path    = require('path');
+const cors = require('cors');
+const path = require('path');
 require('dotenv').config();
 
-const app  = express();
+const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '..', 'frontend')));
 
-const USER_ID              = "anindya_24042026";
-const EMAIL_ID             = "anindya@college.edu";
-const COLLEGE_ROLL_NUMBER  = "XXCS0000";
+const USER_ID = "AnindyaKartik_17032004";
+const EMAIL_ID = "ak0939@srmist.edu.in";
+const COLLEGE_ROLL_NUMBER = "RA2311029010040";
 
 
 function validateEntry(entry) {
@@ -33,7 +33,7 @@ function validateEntry(entry) {
 function extractDuplicates(edges) {
   const seen = new Set();
   const unique = [];
-  const dupes  = [];
+  const dupes = [];
 
   for (const e of edges) {
     const key = e.parent + '->' + e.child;
@@ -50,9 +50,9 @@ function extractDuplicates(edges) {
 
 
 function constructGraph(edges) {
-  const childMap  = {};
+  const childMap = {};
   const parentMap = {};
-  const nodeSet   = new Set();
+  const nodeSet = new Set();
 
   for (const { parent, child } of edges) {
     nodeSet.add(parent);
@@ -70,7 +70,7 @@ function constructGraph(edges) {
 
 
 function discoverComponents(nodeSet, childMap) {
-  const visited    = new Set();
+  const visited = new Set();
   const components = [];
 
   const undirected = {};
@@ -84,7 +84,7 @@ function discoverComponents(nodeSet, childMap) {
 
   for (const n of nodeSet) {
     if (visited.has(n)) continue;
-    const comp  = new Set();
+    const comp = new Set();
     const queue = [n];
     while (queue.length) {
       const cur = queue.shift();
@@ -140,7 +140,7 @@ function assembleTree(node, childMap, trail) {
 function measureDepth(node, childMap) {
   const kids = childMap[node] || [];
   if (!kids.length) return 1;
-  return 1 + Math.max.apply(null, kids.map(function(c) {
+  return 1 + Math.max.apply(null, kids.map(function (c) {
     return measureDepth(c, childMap);
   }));
 }
@@ -148,7 +148,7 @@ function measureDepth(node, childMap) {
 
 function resolveComponent(comp, childMap, parentMap) {
   const nodes = Array.from(comp);
-  const roots = nodes.filter(function(n) {
+  const roots = nodes.filter(function (n) {
     return !parentMap[n] || !comp.has(parentMap[n]);
   });
 
@@ -169,7 +169,7 @@ function resolveComponent(comp, childMap, parentMap) {
 }
 
 
-app.post('/bfhl', function(req, res) {
+app.post('/bfhl', function (req, res) {
   try {
     var data = req.body.data;
 
@@ -178,7 +178,7 @@ app.post('/bfhl', function(req, res) {
     }
 
     var invalidEntries = [];
-    var validEdges     = [];
+    var validEdges = [];
 
     for (var i = 0; i < data.length; i++) {
       var result = validateEntry(data[i]);
@@ -193,16 +193,16 @@ app.post('/bfhl', function(req, res) {
     var graph = constructGraph(dedup.unique);
     var comps = discoverComponents(graph.nodeSet, graph.childMap);
 
-    var hierarchies = comps.map(function(comp) {
+    var hierarchies = comps.map(function (comp) {
       return resolveComponent(comp, graph.childMap, graph.parentMap);
     });
 
-    var trees  = hierarchies.filter(function(h) { return !h.has_cycle; });
-    var cycles = hierarchies.filter(function(h) { return h.has_cycle; });
+    var trees = hierarchies.filter(function (h) { return !h.has_cycle; });
+    var cycles = hierarchies.filter(function (h) { return h.has_cycle; });
 
     var largestRoot = '';
     if (trees.length) {
-      trees.sort(function(a, b) {
+      trees.sort(function (a, b) {
         if (b.depth !== a.depth) return b.depth - a.depth;
         return a.root < b.root ? -1 : a.root > b.root ? 1 : 0;
       });
@@ -210,15 +210,15 @@ app.post('/bfhl', function(req, res) {
     }
 
     return res.status(200).json({
-      user_id:             USER_ID,
-      email_id:            EMAIL_ID,
+      user_id: USER_ID,
+      email_id: EMAIL_ID,
       college_roll_number: COLLEGE_ROLL_NUMBER,
-      hierarchies:         hierarchies,
-      invalid_entries:     invalidEntries,
-      duplicate_edges:     dedup.dupes,
+      hierarchies: hierarchies,
+      invalid_entries: invalidEntries,
+      duplicate_edges: dedup.dupes,
       summary: {
-        total_trees:       trees.length,
-        total_cycles:      cycles.length,
+        total_trees: trees.length,
+        total_cycles: cycles.length,
         largest_tree_root: largestRoot
       }
     });
@@ -229,14 +229,14 @@ app.post('/bfhl', function(req, res) {
   }
 });
 
-app.get('/bfhl', function(req, res) {
+app.get('/bfhl', function (req, res) {
   res.status(200).json({ operation_code: 1 });
 });
 
-app.get('*', function(req, res) {
+app.get('*', function (req, res) {
   res.sendFile(path.join(__dirname, '..', 'frontend', 'index.html'));
 });
 
-app.listen(PORT, function() {
+app.listen(PORT, function () {
   console.log('Server listening on port ' + PORT);
 });
