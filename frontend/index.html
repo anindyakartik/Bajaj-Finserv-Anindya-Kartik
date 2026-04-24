@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BFHL Tree Analyzer</title>
+  <meta name="description" content="Hierarchical node relationship processor with cycle detection and tree visualization." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #FAFAF7;
+      --paper-warm: #F5F3EE;
+      --paper-deep: #ECEAE3;
+      --white: #FFFFFF;
+      --ink: #1A1815;
+      --ink-soft: #3D3A34;
+      --ink-muted: #7A7568;
+      --ink-faint: #A9A49A;
+      --ink-ghost: #CCC8BE;
+      --ink-whisper: #E3E0D9;
+      --rule: #DDD9D0;
+      --rule-faint: #EDEBE5;
+      --terracotta: #B85C38;
+      --terracotta-soft: rgba(184,92,56,0.08);
+      --terracotta-mid: rgba(184,92,56,0.15);
+      --forest: #3A7D5C;
+      --forest-soft: rgba(58,125,92,0.07);
+      --forest-mid: rgba(58,125,92,0.14);
+      --crimson: #B84040;
+      --crimson-soft: rgba(184,64,64,0.07);
+      --crimson-mid: rgba(184,64,64,0.14);
+      --ochre: #B8923A;
+      --ochre-soft: rgba(184,146,58,0.07);
+      --ochre-mid: rgba(184,146,58,0.14);
+      --slate: #5A6B80;
+      --slate-soft: rgba(90,107,128,0.07);
+      --serif: 'Instrument Serif', 'Georgia', serif;
+      --sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+      --mono: 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      font-family: var(--sans);
+      background: var(--paper);
+      color: var(--ink);
+      min-height: 100vh;
+      line-height: 1.65;
+    }
+
+    ::selection {
+      background: var(--terracotta-mid);
+      color: var(--ink);
+    }
+
+    /* ────────────────────────────────
+       TEXTURE
+    ──────────────────────────────── */
+    .grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.025;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+      background-size: 512px 512px;
+    }
+
+    /* ────────────────────────────────
+       FRAME
+    ──────────────────────────────── */
+    .frame {
+      position: relative;
+      z-index: 1;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 0 40px 120px;
+    }
+
+    /* ────────────────────────────────
+       MASTHEAD
+    ──────────────────────────────── */
+    .masthead {
+      padding: 88px 0 64px;
+    }
+
+    .masthead-number {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      font-weight: 500;
+      color: var(--terracotta);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 28px;
+    }
+
+    .masthead h1 {
+      font-family: var(--serif);
+      font-size: clamp(2.8rem, 7vw, 4.2rem);
+      font-weight: 400;
+      line-height: 1.0;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      margin-bottom: 20px;
+    }
+
+    .masthead h1 em {
+      font-style: italic;
+      color: var(--terracotta);
+    }
+
+    .masthead-desc {
+      font-size: 1rem;
+      color: var(--ink-muted);
+      max-width: 520px;
+      line-height: 1.7;
+    }
+
+    .divider {
+      width: 36px;
+      height: 1px;
+      background: var(--terracotta);
+      border: none;
+      margin: 36px 0;
+    }
+
+    .divider-full {
+      width: 100%;
+      height: 1px;
+      background: var(--rule);
+      border: none;
+      margin: 0;
+    }
+
+    /* ────────────────────────────────
+       SECTION
+    ──────────────────────────────── */
+    .section {
+      padding: 44px 0 40px;
+    }
+
+    .section-head {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin-bottom: 28px;
+    }
+
+    /* ────────────────────────────────
+       COMPOSE
+    ──────────────────────────────── */
+    .compose {
+      background: var(--white);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03), 0 8px 24px rgba(0,0,0,0.03);
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    .compose:focus-within {
+      border-color: var(--terracotta);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03), 0 8px 32px rgba(184,92,56,0.06);
+    }
+
+    .compose-field {
+      width: 100%;
+      min-height: 140px;
+      background: transparent;
+      border: none;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--ink);
+      padding: 24px 28px;
+      resize: vertical;
+      line-height: 1.9;
+    }
+    .compose-field::placeholder { color: var(--ink-ghost); }
+    .compose-field:focus { outline: none; }
+
+    .compose-footer {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-top: 1px solid var(--rule-faint);
+      background: var(--paper-warm);
+    }
+
+    .compose-key {
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      color: var(--ink-ghost);
+      margin-right: auto;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .key {
+      display: inline-block;
+      padding: 1px 5px;
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      font-size: 0.6rem;
+      background: var(--white);
+      color: var(--ink-faint);
+    }
+
+    /* ────────────────────────────────
+       BUTTONS
+    ──────────────────────────────── */
+    .btn {
+      font-family: var(--sans);
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 8px 20px;
+      border-radius: 4px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .btn-fill {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .btn-fill:hover {
+      background: var(--ink-soft);
+    }
+    .btn-fill:active {
+      transform: scale(0.98);
+    }
+    .btn-fill:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-outline {
+      background: var(--white);
+      color: var(--ink-muted);
+      border: 1px solid var(--rule);
+    }
+    .btn-outline:hover {
+      border-color: var(--ink-ghost);
+      color: var(--ink);
+    }
+
+    .btn-bare {
+      background: none;
+      color: var(--ink-faint);
+      padding: 8px 12px;
+    }
+    .btn-bare:hover {
+      color: var(--terracotta);
+    }
+
+    .spin-light {
+      width: 13px; height: 13px;
+      border: 1.5px solid rgba(250,250,247,0.3);
+      border-top-color: var(--paper);
+      border-radius: 50%;
+      animation: r 0.5s linear infinite;
+      display: none;
+    }
+    @keyframes r { to { transform: rotate(360deg); } }
+
+    /* ────────────────────────────────
+       NOTICE
+    ──────────────────────────────── */
+    .notice {
+      padding: 14px 20px;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      display: none;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .notice.show { display: flex; animation: fadeIn 0.3s ease; }
+    .notice-error {
+      background: var(--crimson-soft);
+      border: 1px solid var(--crimson-mid);
+      color: var(--crimson);
+    }
+    .notice-pip {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--crimson);
+      flex-shrink: 0;
+      margin-top: 8px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ────────────────────────────────
+       PLACEHOLDER
+    ──────────────────────────────── */
+    .await-state {
+      text-align: center;
+      padding: 60px 24px;
+      border: 1px dashed var(--rule);
+      border-radius: 6px;
+      background: var(--white);
+    }
+    .await-mark {
+      width: 44px; height: 44px;
+      margin: 0 auto 20px;
+      border: 1px solid var(--rule);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .await-mark svg {
+      width: 18px; height: 18px;
+      stroke: var(--ink-ghost);
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .await-state h3 {
+      font-family: var(--serif);
+      font-size: 1.15rem;
+      font-weight: 400;
+      color: var(--ink-soft);
+      margin-bottom: 6px;
+    }
+    .await-state p {
+      font-size: 0.82rem;
+      color: var(--ink-faint);
+      max-width: 340px;
+      margin: 0 auto;
+    }
+
+    /* ────────────────────────────────
+       RESULTS
+    ──────────────────────────────── */
+    #results { display: none; }
+    #results.show {
+      display: block;
+      animation: rise 0.5s ease;
+    }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ────────────────────────────────
+       IDENTITY
+    ──────────────────────────────── */
+    .id-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0;
+      background: var(--white);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .id-cell {
+      padding: 18px 22px;
+      border-right: 1px solid var(--rule-faint);
+    }
+    .id-cell:last-child { border-right: none; }
+    .id-cell-label {
+      font-family: var(--mono);
+      font-size: 0.58rem;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--ink-ghost);
+      margin-bottom: 6px;
+    }
+    .id-cell-val {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    /* ────────────────────────────────
+       METRICS
+    ──────────────────────────────── */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .metric-card {
+      background: var(--white);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 28px 20px;
+      text-align: center;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .metric-card:hover {
+      border-color: var(--ink-ghost);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+    }
+    .metric-val {
+      font-family: var(--serif);
+      font-size: 2.6rem;
+      font-weight: 400;
+      color: var(--ink);
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+    .metric-label {
+      font-family: var(--mono);
+      font-size: 0.58rem;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+    }
+
+    /* ────────────────────────────────
+       HIERARCHY CARDS
+    ──────────────────────────────── */
+    .hier {
+      background: var(--white);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      margin-bottom: 12px;
+      overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .hier:hover {
+      border-color: var(--ink-ghost);
+      box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+    }
+    .hier:last-child { margin-bottom: 0; }
+
+    .hier-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--rule-faint);
+      background: var(--paper-warm);
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      font-family: var(--mono);
+      font-size: 0.64rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      padding: 3px 10px;
+      border-radius: 3px;
+      text-transform: uppercase;
+    }
+    .pill-root {
+      background: var(--terracotta-soft);
+      color: var(--terracotta);
+      border: 1px solid var(--terracotta-mid);
+    }
+    .pill-tree {
+      background: var(--forest-soft);
+      color: var(--forest);
+      border: 1px solid var(--forest-mid);
+    }
+    .pill-cycle {
+      background: var(--crimson-soft);
+      color: var(--crimson);
+      border: 1px solid var(--crimson-mid);
+    }
+    .pill-depth {
+      background: var(--slate-soft);
+      color: var(--slate);
+      border: 1px solid rgba(90,107,128,0.14);
+    }
+
+    .hier-body {
+      padding: 18px 24px;
+    }
+
+    /* ────────────────────────────────
+       TREE RENDERING
+    ──────────────────────────────── */
+    .tree-view {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+    }
+    .tnode { position: relative; }
+
+    .tnode-btn {
+      background: none;
+      border: none;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--ink);
+      cursor: pointer;
+      padding: 3px 6px;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.15s ease;
+      user-select: none;
+    }
+    .tnode-btn:hover {
+      background: var(--terracotta-soft);
+    }
+
+    .tnode-caret {
+      display: inline-block;
+      width: 10px;
+      font-size: 0.55rem;
+      color: var(--ink-faint);
+      transition: transform 0.2s ease;
+      text-align: center;
+    }
+    .tnode-caret.open { transform: rotate(90deg); }
+
+    .tnode-leaf {
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: var(--ink-ghost);
+      display: inline-block;
+      margin: 0 3px;
+    }
+
+    .tnode-name {
+      color: var(--terracotta);
+      font-weight: 600;
+    }
+
+    .tnode-sub {
+      margin-left: 18px;
+      padding-left: 16px;
+      border-left: 1px solid var(--rule-faint);
+      overflow: hidden;
+      transition: max-height 0.25s ease, opacity 0.25s ease;
+    }
+    .tnode-sub.hide {
+      max-height: 0;
+      opacity: 0;
+    }
+
+    .cycle-msg {
+      font-size: 0.8rem;
+      color: var(--ink-faint);
+      font-style: italic;
+    }
+
+    /* ────────────────────────────────
+       TOKENS
+    ──────────────────────────────── */
+    .tokens {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tok {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tok-dot {
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .tok-bad {
+      background: var(--crimson-soft);
+      color: var(--crimson);
+      border: 1px solid var(--crimson-mid);
+    }
+    .tok-bad .tok-dot { background: var(--crimson); }
+
+    .tok-dup {
+      background: var(--ochre-soft);
+      color: var(--ochre);
+      border: 1px solid var(--ochre-mid);
+    }
+    .tok-dup .tok-dot { background: var(--ochre); }
+
+    .nil-text {
+      font-size: 0.82rem;
+      color: var(--ink-ghost);
+      font-style: italic;
+    }
+
+    /* ────────────────────────────────
+       RAW JSON
+    ──────────────────────────────── */
+    .raw-area {
+      margin-top: 8px;
+    }
+    .raw-box {
+      background: var(--white);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 24px 28px;
+      overflow-x: auto;
+      display: none;
+      margin-top: 10px;
+    }
+    .raw-box.show { display: block; animation: rise 0.25s ease; }
+    .raw-box pre {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.8;
+    }
+
+    /* ────────────────────────────────
+       COLOPHON
+    ──────────────────────────────── */
+    .colophon {
+      text-align: center;
+      padding: 56px 0 0;
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      color: var(--ink-ghost);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    /* ────────────────────────────────
+       RESPONSIVE
+    ──────────────────────────────── */
+    @media (max-width: 640px) {
+      html { font-size: 14px; }
+      .frame { padding: 0 24px 80px; }
+      .masthead { padding: 56px 0 44px; }
+      .metrics-row { grid-template-columns: 1fr; }
+      .id-row { grid-template-columns: 1fr; }
+      .id-cell { border-right: none; border-bottom: 1px solid var(--rule-faint); }
+      .id-cell:last-child { border-bottom: none; }
+      .compose-footer { flex-wrap: wrap; }
+      .compose-key { width: 100%; margin-bottom: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <div class="frame">
+
+    <header class="masthead">
+      <div class="masthead-number">Bajaj Finserv Health / Dev Challenge</div>
+      <h1>Tree <em>Analyzer</em></h1>
+      <p class="masthead-desc">
+        Decompose directed edge notation into hierarchical structures.
+        Detect cycles, resolve multi-parent conflicts, and visualize
+        every connected component.
+      </p>
+      <hr class="divider" />
+    </header>
+
+    <hr class="divider-full" />
+
+    <section class="section">
+      <div class="section-head">Compose</div>
+      <div class="compose">
+        <textarea
+          id="input"
+          class="compose-field"
+          placeholder="A->B, A->C, B->D, C->E&#10;&#10;Comma-separated, one per line, or JSON array"
+          spellcheck="false"
+        ></textarea>
+        <div class="compose-footer">
+          <span class="compose-key"><kbd class="key">Ctrl</kbd> + <kbd class="key">Enter</kbd></span>
+          <button class="btn btn-bare" onclick="loadExample()">Example</button>
+          <button class="btn btn-outline" onclick="clearAll()">Clear</button>
+          <button class="btn btn-fill" id="btn-go" onclick="submitData()">
+            <span id="btn-lbl">Run Analysis</span>
+            <span id="btn-sp" class="spin-light"></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div id="notice" class="notice notice-error">
+      <span class="notice-pip"></span>
+      <span id="notice-msg"></span>
+    </div>
+
+    <div id="await" class="section">
+      <div class="await-state">
+        <div class="await-mark">
+          <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </div>
+        <h3>Waiting for input</h3>
+        <p>Provide directed edges above and run the analysis to decompose the graph.</p>
+      </div>
+    </div>
+
+    <div id="results">
+
+      <hr class="divider-full" />
+      <section class="section">
+        <div class="section-head">Identity</div>
+        <div class="id-row" id="id-row"></div>
+      </section>
+
+      <hr class="divider-full" />
+      <section class="section">
+        <div class="section-head">Summary</div>
+        <div class="metrics-row" id="metrics-row"></div>
+      </section>
+
+      <hr class="divider-full" />
+      <section class="section">
+        <div class="section-head">Hierarchies</div>
+        <div id="hier-box"></div>
+      </section>
+
+      <hr class="divider-full" />
+      <section class="section">
+        <div class="section-head">Invalid Entries</div>
+        <div id="inv-box"></div>
+      </section>
+
+      <hr class="divider-full" />
+      <section class="section">
+        <div class="section-head">Duplicate Edges</div>
+        <div id="dup-box"></div>
+      </section>
+
+      <div class="raw-area">
+        <button class="btn btn-bare" onclick="toggleRaw()" id="raw-btn">View raw response</button>
+        <div class="raw-box" id="raw-box">
+          <pre id="raw-json"></pre>
+        </div>
+      </div>
+    </div>
+
+    <footer class="colophon">Anindya &middot; BFHL Tree Analyzer</footer>
+  </div>
+
+  <script>
+    var API = window.location.origin + '/bfhl';
+
+    function setLoading(on) {
+      document.getElementById('btn-go').disabled = on;
+      document.getElementById('btn-lbl').textContent = on ? 'Running' : 'Run Analysis';
+      document.getElementById('btn-sp').style.display = on ? 'inline-block' : 'none';
+    }
+
+    function alert_(m) {
+      document.getElementById('notice-msg').textContent = m;
+      document.getElementById('notice').classList.add('show');
+    }
+    function clearNotice() { document.getElementById('notice').classList.remove('show'); }
+
+    function clearAll() {
+      document.getElementById('input').value = '';
+      document.getElementById('results').classList.remove('show');
+      document.getElementById('await').style.display = '';
+      document.getElementById('raw-box').classList.remove('show');
+      document.getElementById('raw-btn').textContent = 'View raw response';
+      clearNotice();
+    }
+
+    function loadExample() {
+      document.getElementById('input').value =
+        'A->B, A->C, B->D, C->E, E->F\n' +
+        'X->Y, Y->Z, Z->X\n' +
+        'P->Q, Q->R\n' +
+        'G->H, G->H, G->I\n' +
+        'hello, 1->2, A->';
+      document.getElementById('input').focus();
+    }
+
+    async function submitData() {
+      clearNotice();
+      var raw = document.getElementById('input').value.trim();
+      if (!raw) { alert_('No input provided.'); return; }
+
+      var parsed;
+      try {
+        parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) throw 0;
+      } catch (e) {
+        parsed = raw.split(/[\n,]+/).map(function(s) { return s.trim(); }).filter(Boolean);
+      }
+
+      setLoading(true);
+      try {
+        var res = await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data: parsed })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var data = await res.json();
+        paint(data);
+      } catch (err) {
+        alert_(err.message || 'Connection failed.');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function paint(d) {
+      document.getElementById('await').style.display = 'none';
+      document.getElementById('results').classList.add('show');
+
+      paintId(d);
+      paintMetrics(d.summary);
+      paintHier(d.hierarchies);
+      paintInv(d.invalid_entries);
+      paintDup(d.duplicate_edges);
+      document.getElementById('raw-json').textContent = JSON.stringify(d, null, 2);
+
+      setTimeout(function() {
+        document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+
+    function paintId(d) {
+      var items = [
+        { l: 'User ID', v: d.user_id },
+        { l: 'Email', v: d.email_id },
+        { l: 'Roll Number', v: d.college_roll_number }
+      ];
+      document.getElementById('id-row').innerHTML = items.map(function(i) {
+        return '<div class="id-cell"><div class="id-cell-label">' + i.l +
+          '</div><div class="id-cell-val">' + esc(i.v) + '</div></div>';
+      }).join('');
+    }
+
+    function paintMetrics(s) {
+      document.getElementById('metrics-row').innerHTML =
+        mc(s.total_trees, 'Trees') +
+        mc(s.total_cycles, 'Cycles') +
+        mc(s.largest_tree_root || '\u2014', 'Largest Root');
+    }
+    function mc(v, l) {
+      return '<div class="metric-card"><div class="metric-val">' + v +
+        '</div><div class="metric-label">' + l + '</div></div>';
+    }
+
+    function paintHier(list) {
+      var c = document.getElementById('hier-box');
+      if (!list || !list.length) { c.innerHTML = '<span class="nil-text">No hierarchies.</span>'; return; }
+
+      c.innerHTML = list.map(function(h) {
+        var cyc = h.has_cycle === true;
+        var pills = '<span class="pill pill-root">' + h.root + '</span>';
+        pills += cyc
+          ? '<span class="pill pill-cycle">Cycle</span>'
+          : '<span class="pill pill-tree">Tree</span>';
+        if (!cyc && h.depth !== undefined)
+          pills += '<span class="pill pill-depth">Depth ' + h.depth + '</span>';
+
+        var body = cyc
+          ? '<span class="cycle-msg">Cyclic component \u2014 no tree representation available.</span>'
+          : '<div class="tree-view">' + mkTree(h.tree) + '</div>';
+
+        return '<div class="hier"><div class="hier-bar">' + pills +
+          '</div><div class="hier-body">' + body + '</div></div>';
+      }).join('');
+    }
+
+    function mkTree(obj, d) {
+      d = d || 0;
+      if (!obj || !Object.keys(obj).length) return '';
+
+      return Object.keys(obj).map(function(n) {
+        var kids = obj[n];
+        var has = kids && Object.keys(kids).length > 0;
+        var id = 't' + Math.random().toString(36).substr(2, 8);
+
+        var h = '<div class="tnode" style="margin-left:' + (d * 16) + 'px">';
+        h += '<button class="tnode-btn" onclick="tog(\'' + id + '\')">';
+        h += has
+          ? '<span class="tnode-caret open" id="c-' + id + '">\u25B6</span>'
+          : '<span class="tnode-leaf"></span>';
+        h += '<span class="tnode-name">' + n + '</span></button>';
+
+        if (has) {
+          h += '<div class="tnode-sub" id="s-' + id + '">' + mkTree(kids, d + 1) + '</div>';
+        }
+        h += '</div>';
+        return h;
+      }).join('');
+    }
+
+    function tog(id) {
+      var s = document.getElementById('s-' + id);
+      var c = document.getElementById('c-' + id);
+      if (!s || !c) return;
+      var off = s.classList.toggle('hide');
+      if (off) c.classList.remove('open');
+      else c.classList.add('open');
+    }
+
+    function paintInv(list) {
+      var c = document.getElementById('inv-box');
+      if (!list || !list.length) { c.innerHTML = '<span class="nil-text">None detected.</span>'; return; }
+      c.innerHTML = '<div class="tokens">' + list.map(function(e) {
+        return '<span class="tok tok-bad"><span class="tok-dot"></span>' + esc(e || '(empty)') + '</span>';
+      }).join('') + '</div>';
+    }
+
+    function paintDup(list) {
+      var c = document.getElementById('dup-box');
+      if (!list || !list.length) { c.innerHTML = '<span class="nil-text">None detected.</span>'; return; }
+      c.innerHTML = '<div class="tokens">' + list.map(function(d) {
+        return '<span class="tok tok-dup"><span class="tok-dot"></span>' + esc(d) + '</span>';
+      }).join('') + '</div>';
+    }
+
+    function toggleRaw() {
+      var b = document.getElementById('raw-box');
+      var t = document.getElementById('raw-btn');
+      b.classList.toggle('show');
+      t.textContent = b.classList.contains('show') ? 'Hide raw response' : 'View raw response';
+    }
+
+    function esc(s) {
+      var e = document.createElement('span');
+      e.appendChild(document.createTextNode(s));
+      return e.innerHTML;
+    }
+
+    document.getElementById('input').addEventListener('keydown', function(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        submitData();
+      }
+    });
+  </script>
+</body>
+</html>
