@@ -760,7 +760,9 @@
   </div>
 
   <script>
-    var API = window.location.origin + '/bfhl';
+    // Set this to your Render backend URL after deploying
+    var BACKEND_URL = 'https://bfhl-tree-analyzer.onrender.com';
+    var API = BACKEND_URL + '/bfhl';
 
     function setLoading(on) {
       document.getElementById('btn-go').disabled = on;
