@@ -1,5 +1,7 @@
 # BFHL Tree Analyzer
 
+[![Python Version](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/release/python-380/)
+
 A production-grade REST API and Single Page Frontend for processing hierarchical node relationships. Accepts tree/graph edge definitions, performs cycle detection, duplicate handling, validation, and returns structured JSON insights with beautiful visual tree rendering.
 
 ---
