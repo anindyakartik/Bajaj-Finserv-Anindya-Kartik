@@ -169,6 +169,10 @@ function resolveComponent(comp, childMap, parentMap) {
 }
 
 
+app.get('/health', function (req, res) {
+  res.status(200).json({ status: 'ok' });
+});
+
 app.post('/bfhl', function (req, res) {
   try {
     var data = req.body.data;
